@@ -5,6 +5,7 @@ using System.Text;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PingMonitor.Services;
 
 namespace PingMonitor.ViewModels;
 
@@ -25,6 +26,70 @@ public partial class MainWindowViewModel : ViewModelBase
     public MainWindowViewModel()
     {
         _sites = new ObservableCollection<PingSiteViewModel>();
+        var settings = SettingsService.Load();
+        PingInterval = settings.PingIntervalMs;
+        foreach (var url in settings.Sites.Distinct())
+        {
+            _allSites.Add(new PingSiteViewModel(url, PingInterval));
+        }
+        foreach (var url in settings.Favorites)
+        {
+            var site = _allSites.FirstOrDefault(s => s.Url == url);
+            if (site != null && !_favorites.Contains(site))
+            {
+                site.IsFavorite = true;
+                _favorites.Add(site);
+            }
+        }
+        Reorder();
+    }
+
+    // Insertion order of every site, and favorites in the order they were marked
+    private readonly System.Collections.Generic.List<PingSiteViewModel> _allSites = new();
+    private readonly System.Collections.Generic.List<PingSiteViewModel> _favorites = new();
+
+    private void Reorder()
+    {
+        var desired = _favorites.Concat(_allSites.Where(s => !s.IsFavorite)).ToList();
+        for (int i = 0; i < desired.Count; i++)
+        {
+            var current = Sites.IndexOf(desired[i]);
+            if (current < 0)
+            {
+                Sites.Insert(i, desired[i]);
+            }
+            else if (current != i)
+            {
+                Sites.Move(current, i);
+            }
+        }
+    }
+
+    [RelayCommand]
+    private void ToggleFavorite(PingSiteViewModel site)
+    {
+        if (site == null) return;
+        site.IsFavorite = !site.IsFavorite;
+        if (site.IsFavorite)
+        {
+            _favorites.Add(site);
+        }
+        else
+        {
+            _favorites.Remove(site);
+        }
+        Reorder();
+        SaveSettings();
+    }
+
+    private void SaveSettings()
+    {
+        SettingsService.Save(new AppSettings
+        {
+            PingIntervalMs = PingInterval,
+            Sites = _allSites.Select(s => s.Url).ToList(),
+            Favorites = _favorites.Select(s => s.Url).ToList()
+        });
     }
 
     [RelayCommand]
@@ -33,8 +98,10 @@ public partial class MainWindowViewModel : ViewModelBase
         if (!string.IsNullOrWhiteSpace(NewSiteUrl))
         {
             var site = new PingSiteViewModel(NewSiteUrl.Trim(), PingInterval);
-            Sites.Add(site);
+            _allSites.Add(site);
+            Reorder();
             NewSiteUrl = string.Empty;
+            SaveSettings();
         }
     }
 
@@ -44,7 +111,10 @@ public partial class MainWindowViewModel : ViewModelBase
         if (site != null)
         {
             site.Stop();
+            _allSites.Remove(site);
+            _favorites.Remove(site);
             Sites.Remove(site);
+            SaveSettings();
         }
     }
 
@@ -55,6 +125,7 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             site.UpdateInterval(PingInterval);
         }
+        SaveSettings();
     }
 
     [RelayCommand]
@@ -155,6 +226,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public void Cleanup()
     {
+        SaveSettings();
         foreach (var site in Sites.ToList())
         {
             site.Stop();

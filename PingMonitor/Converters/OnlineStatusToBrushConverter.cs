@@ -11,7 +11,7 @@ public class OnlineStatusToBrushConverter : IValueConverter
     {
         if (value is bool isOnline)
         {
-            return isOnline ? Brushes.Green : Brushes.Red;
+            return isOnline ? Brushes.SeaGreen : Brushes.IndianRed;
         }
         return Brushes.Gray;
     }

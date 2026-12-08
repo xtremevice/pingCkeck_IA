@@ -29,10 +29,16 @@ public partial class PingSiteViewModel : ViewModelBase
     private bool _isOnline;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FavoriteText))]
+    private bool _isFavorite;
+
+    public string FavoriteText => IsFavorite ? "★ Favorite" : "☆ Favorite";
+
+    [ObservableProperty]
     private string _statusText;
 
     [ObservableProperty]
-    private ObservableCollection<double> _pingHistoryPoints;
+    private IReadOnlyList<double> _pingHistoryPoints;
 
     public PingSiteViewModel(string url, int pingIntervalMs)
     {
@@ -40,7 +46,7 @@ public partial class PingSiteViewModel : ViewModelBase
         _model = new PingSiteModel { Url = url };
         _pingService = new PingService();
         _statusText = "Waiting...";
-        _pingHistoryPoints = new ObservableCollection<double>();
+        _pingHistoryPoints = new List<double>();
 
         _pingService.PingResultReceived += OnPingResultReceived;
         _pingService.StartPinging(_model, pingIntervalMs);
@@ -48,21 +54,23 @@ public partial class PingSiteViewModel : ViewModelBase
 
     private void OnPingResultReceived(PingSiteModel site)
     {
-        // Update UI on UI thread
+        // Snapshot on the ping thread to avoid enumerating while it is modified
+        var history = site.PingHistory.Select(p => (double)p).ToList();
+        var last = site.LastPingMs;
+        var max = site.MaxPingMs;
+        var avg = site.AveragePing50;
+        var online = site.IsOnline;
+
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
-            LastPingMs = site.LastPingMs;
-            MaxPingMs = site.MaxPingMs;
-            AveragePing50 = site.AveragePing50;
-            IsOnline = site.IsOnline;
-            StatusText = site.IsOnline ? $"{site.LastPingMs} ms" : "Offline";
+            LastPingMs = last;
+            MaxPingMs = max;
+            AveragePing50 = avg;
+            IsOnline = online;
+            StatusText = online ? $"{last} ms" : "Offline";
 
-            // Update history points for graph (all 50)
-            PingHistoryPoints.Clear();
-            foreach (var ping in site.PingHistory)
-            {
-                PingHistoryPoints.Add(ping);
-            }
+            // A new list instance is needed so DataPoints changes and the graph re-renders
+            PingHistoryPoints = history;
         });
     }
 

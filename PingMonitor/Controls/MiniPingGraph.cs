@@ -31,10 +31,10 @@ public class MiniPingGraph : Control
         var height = Bounds.Height;
 
         // Draw background
-        context.DrawRectangle(new SolidColorBrush(Color.FromRgb(250, 250, 250)), null, new Rect(0, 0, width, height));
+        context.DrawRectangle(new SolidColorBrush(Color.FromRgb(245, 250, 255)), null, new Rect(0, 0, width, height));
         
         // Draw border
-        context.DrawRectangle(null, new Pen(Brushes.LightGray, 1), new Rect(0, 0, width, height));
+        context.DrawRectangle(null, new Pen(new SolidColorBrush(Color.FromRgb(187, 222, 251)), 1), new Rect(0, 0, width, height));
 
         if (DataPoints == null || !DataPoints.Any())
         {
@@ -79,8 +79,8 @@ public class MiniPingGraph : Control
         if (maxValue2 == 0)
             maxValue2 = 1;
 
-        var pen = new Pen(Brushes.LightBlue, 2);
-        var fillBrush = new SolidColorBrush(Color.FromArgb(50, 173, 216, 230));
+        var pen = new Pen(new SolidColorBrush(Color.FromRgb(30, 136, 229)), 2);
+        var fillBrush = new SolidColorBrush(Color.FromArgb(70, 100, 181, 246));
 
         var pointWidth = graphWidth / Math.Max(points.Count - 1, 1);
 
